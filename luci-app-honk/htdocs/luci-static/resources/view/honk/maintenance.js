@@ -530,6 +530,34 @@ return view.extend({
 		const healthGrid = E('div', { 'class': 'honk-health-grid' });
 		const healthMeta = E('span', { 'class': 'honk-note' }, '');
 		const healthMessage = E('p', { 'class': 'honk-status-msg', 'role': 'status' }, '');
+		const healthBody = E('div', { 'id': 'honk-health-body' });
+		const healthFoldKey = 'honk.maintenance.health.open';
+		const healthFold = E('button', {
+			'type': 'button',
+			'class': 'cbi-button honk-btn-subtle',
+			'aria-expanded': 'true',
+			'aria-controls': 'honk-health-body'
+		}, _('Collapse'));
+
+		/* keep open, remember only explicit user toggles */
+		function setHealthOpen(open, remember) {
+			healthFold.setAttribute('aria-expanded', open ? 'true' : 'false');
+			healthFold.textContent = open ? _('Collapse') : _('Expand');
+			healthBody.hidden = !open;
+			if (!remember)
+				return;
+			try { window.localStorage.setItem(healthFoldKey, open ? '1' : '0'); } catch (e) {}
+		}
+
+		healthFold.addEventListener('click', function(ev) {
+			ev.preventDefault();
+			setHealthOpen(healthFold.getAttribute('aria-expanded') !== 'true', true);
+		});
+
+		try {
+			if (window.localStorage.getItem(healthFoldKey) === '0')
+				setHealthOpen(false, false);
+		} catch (e) {}
 
 		function parseKv(text) {
 			const out = {};
@@ -606,6 +634,7 @@ return view.extend({
 		const check = E('button', { 'class': 'cbi-button cbi-button-action' }, _('Run system check'));
 		check.addEventListener('click', function(ev) {
 			ev.preventDefault();
+			setHealthOpen(true, false);
 			check.disabled = true;
 			healthMessage.textContent = _('Checking…');
 			Promise.all([
@@ -631,6 +660,7 @@ return view.extend({
 		writeControls.push(repair);
 		repair.addEventListener('click', function(ev) {
 			ev.preventDefault();
+			setHealthOpen(true, false);
 			repair.disabled = true;
 			repairMessage.textContent = _('Validating…');
 			honk.repair().then(honk.ensureOk).then(function(result) {
@@ -646,12 +676,13 @@ return view.extend({
 				E('h3', { 'class': 'honk-card-title' }, _('System check and configuration validation')),
 				healthMeta
 			]),
-			E('div', { 'class': 'honk-actions' }, [ check, repair ])
+			E('div', { 'class': 'honk-actions' }, [ check, repair, healthFold ])
 		]));
-		health.appendChild(healthGrid);
-		health.appendChild(healthMessage);
-		health.appendChild(repairMessage);
-		health.appendChild(E('p', { 'class': 'honk-note' }, _('Checks Honk system components and validates configuration without rewriting files.')));
+		healthBody.appendChild(healthGrid);
+		healthBody.appendChild(healthMessage);
+		healthBody.appendChild(repairMessage);
+		healthBody.appendChild(E('p', { 'class': 'honk-note' }, _('Checks Honk system components and validates configuration without rewriting files.')));
+		health.appendChild(healthBody);
 		renderHealthGrid({});
 		refreshHealth();
 

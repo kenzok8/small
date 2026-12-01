@@ -180,6 +180,9 @@ msgstr "Clash API 密钥"
 msgid "Clear the Honk administrator account so the first-setup page opens again? Subscriptions, nodes and routing are kept. Honk will be stopped."
 msgstr "清掉 Honk 管理员账号、让首次设置页面重新出现？订阅、节点与路由都会保留；Honk 会被停止。"
 
+msgid "Collapse"
+msgstr "收起"
+
 msgid "Complete initial setup before enabling Honk."
 msgstr "请先完成首次设置，再启用 Honk。"
 
@@ -371,6 +374,9 @@ msgstr "请输入用户名和密码。"
 
 msgid "Errors only"
 msgstr "仅错误"
+
+msgid "Expand"
+msgstr "展开"
 
 msgid "Export"
 msgstr "导出"
