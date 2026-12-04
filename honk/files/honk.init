@@ -73,6 +73,8 @@ start_service() {
 	procd_set_param command /usr/bin/honk-core --config "$HONK_CONFIG" --disable-timestamp
 	# One env call, no empty values: procd drops the whole list when a KEY has an
 	# empty value, which silently stripped the readiness hash the core requires.
+	# Share /usr/share/v2ray across honk, Doona, daede and HonkLoom so only one
+	# copy of geoip.dat/geosite.dat exists on flash.
 	ready_env="DAE_LOCATION_ASSET=/usr/share/v2ray"
 	ready_env="$ready_env HONK_READY_TOKEN=$ready_token HONK_READY_CONFIG_HASH=$ready_hash HONK_READY_API_ENABLED=$ready_api_enabled HONK_READY_CLASH_API_SECRET_SET=$ready_clash_api_secret_set"
 	[ -n "$ready_api_listen" ] && ready_env="$ready_env HONK_READY_API_LISTEN=$ready_api_listen"

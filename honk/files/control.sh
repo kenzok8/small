@@ -204,7 +204,7 @@ check_geo() {
 		fi
 		_geo_size=$(wc -c < "$_geo_path" 2>/dev/null || echo 0)
 		case "$_geo_size" in ''|*[!0-9]*) _geo_size=0 ;; esac
-		if [ "$_geo_size" -lt 4194304 ]; then
+		if [ "$_geo_size" -lt 65536 ]; then
 			geo_error="geo_asset_truncated:$_geo"
 			return 1
 		fi

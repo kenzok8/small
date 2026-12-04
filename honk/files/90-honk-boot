@@ -3,9 +3,25 @@
 # 不再提供单独的 boot_enabled 开关。
 /etc/init.d/honk enable
 
-# 配置模式已取消：只清遗留键，活动配置与启停状态一概不动。
-legacy_mode=$(uci -q get honk.main.config_mode 2>/dev/null)
-if [ -n "$legacy_mode" ]; then
-	uci -q delete honk.main.config_mode && uci -q commit honk
-fi
+# 清理已废弃的遗留 UCI 键，活动配置与启停状态一概不动。
+uci_dirty=0
+for legacy_key in config_mode dial_mode; do
+	if uci -q get "honk.main.$legacy_key" >/dev/null 2>&1; then
+		uci -q delete "honk.main.$legacy_key" && uci_dirty=1
+	fi
+done
+[ "$uci_dirty" = 1 ] && uci -q commit honk
+
+# 合并 /etc/honk/ 下可能残留的重复 Geo 副本回共享目录 /usr/share/v2ray/，避免多占闪存。
+for _geo in geoip.dat geosite.dat; do
+	if [ -f "/etc/honk/$_geo" ] && [ ! -L "/etc/honk/$_geo" ]; then
+		if [ -s "/etc/honk/$_geo" ] && { [ ! -f "/usr/share/v2ray/$_geo" ] || [ "/etc/honk/$_geo" -nt "/usr/share/v2ray/$_geo" ]; }; then
+			mkdir -p /usr/share/v2ray
+			mv -f "/etc/honk/$_geo" "/usr/share/v2ray/$_geo" 2>/dev/null && chmod 0644 "/usr/share/v2ray/$_geo" 2>/dev/null || :
+		else
+			rm -f "/etc/honk/$_geo" 2>/dev/null || :
+		fi
+	fi
+	rm -f "/etc/honk/$_geo.previous" 2>/dev/null || :
+done
 exit 0
