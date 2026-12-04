@@ -195,11 +195,11 @@ msgstr "配置备份"
 msgid "Configuration"
 msgstr "配置"
 
-msgid "The %s data file is incomplete (under 4 MiB). Download it again from Maintenance → Geo data."
-msgstr "%s 数据文件不完整（小于 4 MiB），请到「维护 → Geo 数据」重新下载。"
+msgid "The %s data file is incomplete. Update it from Maintenance → Geo data or the Doona panel."
+msgstr "%s 数据文件不完整，请到维护页 Geo 数据或 Doona 面板重新更新。"
 
-msgid "The %s data file is missing. Download it from Maintenance → Geo data."
-msgstr "缺少 %s 数据文件，请到「维护 → Geo 数据」下载。"
+msgid "The %s data file is missing. Update it from Maintenance → Geo data or the Doona panel."
+msgstr "缺少 %s 数据文件，请到维护页 Geo 数据或 Doona 面板更新。"
 
 msgid "Configuration applied and Honk is running."
 msgstr "配置已生效，Honk 已启动。"
@@ -405,11 +405,11 @@ msgstr "Geo 数据源已保存。"
 msgid "GeoIP URL"
 msgstr "GeoIP 地址"
 
-msgid "GeoIP and GeoSite routing data can be updated here. Updates run in the background and reload Honk when done."
-msgstr "可在此更新 GeoIP 与 GeoSite 路由数据。更新在后台运行，完成后自动重载 Honk。"
-
 msgid "GeoSite URL"
 msgstr "GeoSite 地址"
+
+msgid "Shared /usr/share/v2ray/; auto-update here replaces core schedule."
+msgstr "共用 /usr/share/v2ray/；自动更新会接管核心定时。"
 
 msgid "Go to overview"
 msgstr "前往概况页"
@@ -419,9 +419,6 @@ msgstr "Honk"
 
 msgid "Honk configuration is unavailable."
 msgstr "Honk 配置不可用。"
-
-msgid "Honk core and LuCI can be upgraded here without leaving the management page. The package index refreshes in the background."
-msgstr "无需离开管理页面即可升级 Honk 核心与 LuCI。软件包索引会在后台刷新。"
 
 msgid "Honk could not load the proposed configuration."
 msgstr "Honk 无法加载准备写入的配置。"

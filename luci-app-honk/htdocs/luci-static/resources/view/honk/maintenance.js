@@ -141,7 +141,7 @@ return view.extend({
 			});
 		}
 
-		/* --- Geo data card --- */
+		/* --- Geo data card (manual one-click update into shared /usr/share/v2ray) --- */
 		const dataSection = E('section', { 'class': 'honk-card' });
 		const dataBody = E('div', { 'id': 'honk-geo' }, E('em', {}, _('Probing…')));
 
@@ -294,7 +294,7 @@ return view.extend({
 		})();
 
 		dataSection.appendChild(E('h3', { 'class': 'honk-card-title' }, _('Geo data')));
-		dataSection.appendChild(E('p', { 'class': 'honk-note' }, _('GeoIP and GeoSite routing data can be updated here. Updates run in the background and reload Honk when done.')));
+		dataSection.appendChild(E('p', { 'class': 'honk-note' }, _('Shared /usr/share/v2ray/; auto-update here replaces core schedule.')));
 		dataSection.appendChild(dataBody);
 		dataSection.appendChild(geoSettings);
 
@@ -372,7 +372,6 @@ return view.extend({
 		}
 
 		updateSection.appendChild(E('h3', { 'class': 'honk-card-title' }, _('Package updates')));
-		updateSection.appendChild(E('p', { 'class': 'honk-note' }, _('Honk core and LuCI can be upgraded here without leaving the management page. The package index refreshes in the background.')));
 		updateSection.appendChild(pkgBody);
 
 		/* --- Config backup card --- */
