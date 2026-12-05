@@ -6,7 +6,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=honk
 PKG_VERSION:=2026.12.04.3
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 
 # Pinned honk-core revision (upstream daeuniverse/honk main), cross-compiled by
 # ci/build-core.sh. Every release run publishes its core archives under an
@@ -46,9 +46,19 @@ PKG_LICENSE:=AGPL-3.0-only
 PKG_LICENSE_FILES:=LICENSE
 PKG_MAINTAINER:=kenzok8
 
+# OpenWrt registers Download/default whenever PKG_SOURCE_URL is non-empty and
+# requires FILE (= PKG_SOURCE). HONK_ASSET is only filled for x86_64 / aarch64* /
+# arm_*; on other arches (e.g. mips_24kc in compile-jell) leave download unset
+# so BuildPackage does not die with "Download/default is missing the FILE field".
+# Clear PKG_SOURCE_URL in the else branch in case generated-stage.mk already
+# injected one — package.mk only calls Download when the URL strips non-empty.
+ifneq ($(HONK_ASSET),)
 PKG_SOURCE:=$(HONK_ASSET)
 PKG_SOURCE_URL?=$(HONK_SOURCE_URL)/
 PKG_HASH:=$(HONK_HASH)
+else
+PKG_SOURCE_URL:=
+endif
 
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
 
@@ -64,9 +74,6 @@ define Package/honk
   SUBMENU:=Web Servers/Proxies
   TITLE:=Honk transparent proxy core
   URL:=https://github.com/daeuniverse/honk
-  # 不直接依赖 libubox：包名带 ABI 日期戳，会锁死固件；脚本只用 jshn 提供的 jshn.sh。
-  # 不绑 @KERNEL_DEBUG_INFO_BTF：固件没编 BTF 时还有 vmlinux-btf 包这条活路，
-  # 绑上去会让官方 OpenWrt 直接装不了，启动时由控制脚本给出明确报错。
   DEPENDS:=@(x86_64||aarch64||arm) +ca-bundle +ip-full +ubus +kmod-sched-core +kmod-sched-bpf +kmod-veth +kmod-nft-queue +jsonfilter +jshn +sqlite3-cli +usign +coreutils-stat +v2ray-geoip +v2ray-geosite
 endef
 
@@ -85,7 +92,11 @@ endef
 
 define Build/Prepare
 	mkdir -p $(PKG_BUILD_DIR)
+ifneq ($(PKG_SOURCE),)
 	$(TAR) -xzf $(DL_DIR)/$(PKG_SOURCE) -C $(PKG_BUILD_DIR) --strip-components=1
+else
+	@echo "ERROR: honk has no prebuilt core for ARCH_PACKAGES=$(ARCH_PACKAGES) (need x86_64, aarch64*, or arm_*)" >&2; exit 1
+endif
 endef
 
 define Build/Compile
