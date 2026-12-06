@@ -627,7 +627,7 @@ msgstr ""
 
 #: applications/luci-app-ssr-plus/luasrc/model/cbi/shadowsocksr/client-config.lua:619
 msgid "Custom HTTP Headers"
-msgstr ""
+msgstr "自定义 HTTP 头部"
 
 #: applications/luci-app-ssr-plus/luasrc/model/cbi/shadowsocksr/client-config.lua:712
 msgid "Custom Plugin Path"
