@@ -1010,8 +1010,8 @@ const methods = {
 	}
 };
 
-/* Network diagnostics run outside rpcd's event loop, including their subprocess waits. */
-for (let name in ['connection_check', 'node_latency_test', 'tailscale_status']) {
+/* Run subprocess calls outside rpcd's event loop to avoid interrupted pipe reads. */
+for (let name in ['connection_check', 'node_latency_test', 'tailscale_status', 'singbox_get_features']) {
 	const handler = methods[name].call;
 	methods[name].call = function(req) {
 		const worker = task(() => {
