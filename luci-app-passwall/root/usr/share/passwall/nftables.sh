@@ -121,7 +121,7 @@ insert_rule_after() {
 
 RULE_LAST_INDEX() {
 	[ $# -ge 3 ] || {
-		log_i18n 0 "Invalid index listing method for %s. Aborting." "nftables"
+		log_i18n 1 "Incorrect index listing method (%s), execution terminated!" "nftables"
 		return 1
 	}
 	local table_name="${1}"; shift
@@ -209,17 +209,16 @@ dns_nftsets_need_interval() {
 	[ "$ENABLED_DEFAULT_ACL" = "1" ] && [ "$DNS_SHUNT" = "chinadns-ng" ] && return 0
 	[ "$ENABLED_ACLS" = "1" ] && [ -n "$(first_type chinadns-ng)" ] || return 1
 
-	local config section node global_node tcp_ports udp_ports
+	local config section node tcp_ports udp_ports
 	# Keep the interval format if we cannot read the ACL configuration.
 	config=$(uci -q show "$CONFIG") || return 0
-	global_node=$(get_cache_var "ACL_GLOBAL_node")
 	# Like acl_app(), only consider ACLs with their own DNS instance.
 	for section in $(printf '%s\n' "$config" | awk -F '[.=]' 'NF == 3 && $3 == "acl_rule" { print $2 }'); do
 		[ "$(config_n_get "$section" enabled)" = "1" ] || continue
 		[ "$(config_n_get "$section" dns_shunt)" = "chinadns-ng" ] || continue
 		[ "$(config_n_get "$section" use_global_config 0)" != "1" ] || continue
 		node=$(config_n_get "$section" node)
-		[ -n "$node" ] && [ "$node" != "default" ] && [ "$node" != "$global_node" ] || continue
+		[ -n "$node" ] && [ "$node" != "default" ] || continue
 		case "$(config_get_type "$node")" in
 			nodes|socks) ;;
 			*) continue ;;
@@ -295,7 +294,7 @@ get_jump_nft() {
 }
 
 load_acl() {
-	{ [ "$ENABLED_ACLS" = "1" ] || { [ "$ENABLED_DEFAULT_ACL" = "1" ] && [ "$CLIENT_PROXY" = "1" ]; }; } && log_i18n 2 "Access control"
+	{ [ "$ENABLED_ACLS" = "1" ] || { [ "$ENABLED_DEFAULT_ACL" = "1" ] && [ "$CLIENT_PROXY" = "1" ]; }; } && log_i18n 1 "Access Control:"
 	[ "$ENABLED_ACLS" = 1 ] && {
 		acl_app
 		for sid in $(ls -F ${TMP_ACL_PATH} | grep '/$' | awk -F '/' '{print $1}' | grep -v 'default'); do
@@ -327,6 +326,7 @@ load_acl() {
 			[ "$tcp_redir_ports" = "default" ] && tcp_redir_ports=$TCP_REDIR_PORTS
 			[ "$udp_redir_ports" = "default" ] && udp_redir_ports=$UDP_REDIR_PORTS
 
+			[ "$node" = "default" ] && use_global_config=1
 			[ -n "$(get_cache_var "ACL_${sid}_node")" ] && node=$(get_cache_var "ACL_${sid}_node")
 			[ -n "$(get_cache_var "ACL_${sid}_redir_port")" ] && {
 				tcp_port=$(get_cache_var "ACL_${sid}_redir_port")
@@ -335,10 +335,7 @@ load_acl() {
 			[ -n "$(get_cache_var "ACL_${sid}_dns_port")" ] && dns_redirect_port=$(get_cache_var "ACL_${sid}_dns_port")
 			[ -n "$(get_cache_var "ACL_${sid}_fakedns")" ] && use_fakedns=$(get_cache_var "ACL_${sid}_fakedns")
 
-			([ -n "$node" ] && ([ "$node" = "default" ] || [ "$node" = "$NODE" ])) && {
-				use_global_config=1
-				unset node
-			}
+			[ "$use_global_config" = "1" ] && unset node
 
 			[ -n "$node" ] && {
 				if [ "$(config_get_type $node)" = "socks" ]; then
@@ -399,48 +396,48 @@ load_acl() {
 					[ -z "${device}" ] && [ -d "/sys/class/net/${interface}" ] && device="${interface}"
 					[ -z "${device}" ] && device="${interface}"
 					_ipt_source="iifname ${device} "
-					msg="$(i18n "Source interface [%s]," "${device}") "
+					msg="$(i18n "Source iface [%s]," "${device}")"
 				else
-					msg="$(i18n "All source interfaces,") "
+					msg="$(i18n "Source iface [%s]," "$(i18n "All")")"
 				fi
 				if [ -n "$(echo ${i} | grep '^iprange:')" ]; then
 					_iprange=$(echo ${i} | sed 's#iprange:##g')
 					_ipt_source=$(factor ${_iprange} "${_ipt_source}ip saddr")
-					msg="${msg}IP range[${_iprange}], "
+					msg="${msg}$(i18n "IP range [%s]," "${_iprange}")"
 					_ipv4="1"
 					unset _iprange
 				elif [ -n "$(echo ${i} | grep '^ipset:')" ]; then
 					_ipset=$(echo ${i} | sed 's#ipset:##g')
 					_ipt_source="${_ipt_source}ip saddr @${_ipset}"
-					msg="${msg}NFTset[${_ipset}], "
+					msg="${msg}Nftset$(i18n "[%s]," "${_ipset}")"
 					unset _ipset
 				elif [ -n "$(echo ${i} | grep '^ip:')" ]; then
 					_ip=$(echo ${i} | sed 's#ip:##g')
 					_ipt_source=$(factor ${_ip} "${_ipt_source}ip saddr")
-					msg="${msg}IP[${_ip}], "
+					msg="${msg}IP$(i18n "[%s]," "${_ip}")"
 					_ipv4="1"
 					unset _ip
 				elif [ -n "$(echo ${i} | grep '^mac:')" ]; then
 					_mac=$(echo ${i} | sed 's#mac:##g')
 					_ipt_source=$(factor ${_mac} "${_ipt_source}ether saddr")
-					msg="${msg}MAC[${_mac}], "
+					msg="${msg}MAC$(i18n "[%s]," "${_mac}")"
 					unset _mac
 				elif [ -n "$(echo ${i} | grep '^any')" ]; then
-					msg="$(i18n "%sall devices," "${msg}") "
+					msg="${msg}$(i18n "All device,")"
 				else
 					continue
 				fi
-				msg="[$remarks], ${msg}"
+				msg="$(i18n "[%s]," "${remarks}")${msg}"
 
 				[ "$tcp_no_redir_ports" != "disable" ] && {
 					if ! has_1_65535 "$tcp_no_redir_ports"; then
 						nft "add rule $NFTABLE_NAME $nft_prerouting_chain ${_ipt_source} ip protocol tcp $(factor $tcp_no_redir_ports "tcp dport") counter return comment \"$remarks\""
 						[ "$_ipv4" != "1" ] && nft "add rule $NFTABLE_NAME PSW_MANGLE_V6 ${_ipt_source} meta l4proto tcp $(factor $tcp_no_redir_ports "tcp dport") counter return comment \"$remarks\""
-						log_i18n 5 "%sBypass the proxy for %s ports [%s]" "${msg}" "TCP" "${tcp_no_redir_ports}"
+						log 2 "${msg}$(i18n "not proxy %s port [%s]" "TCP" "${tcp_no_redir_ports}")"
 					else
 						#结束时会return，无需加多余的规则。
 						unset tcp_port
-						log_i18n 5 "%sBypass the proxy for all %s ports" "${msg}" "TCP"
+						log 2 "${msg}$(i18n "not proxy all %s" "TCP")"
 					fi
 				}
 
@@ -448,11 +445,11 @@ load_acl() {
 					if ! has_1_65535 "$udp_no_redir_ports"; then
 						nft "add rule $NFTABLE_NAME PSW_MANGLE ip protocol udp ${_ipt_source} $(factor $udp_no_redir_ports "udp dport") counter return comment \"$remarks\""
 						[ "$_ipv4" != "1" ] && nft "add rule $NFTABLE_NAME PSW_MANGLE_V6 meta l4proto udp ${_ipt_source} $(factor $udp_no_redir_ports "udp dport") counter return comment \"$remarks\"" 2>/dev/null
-						log_i18n 5 "%sBypass the proxy for %s ports [%s]" "${msg}" "UDP" "${udp_no_redir_ports}"
+						log 2 "${msg}$(i18n "not proxy %s port [%s]" "UDP" "${udp_no_redir_ports}")"
 					else
 						#结束时会return，无需加多余的规则。
 						unset udp_port
-						log_i18n 5 "%sBypass the proxy for all %s ports" "${msg}" "UDP"
+						log 2 "${msg}$(i18n "not proxy all %s" "UDP")"
 					fi
 				}
 
@@ -517,7 +514,7 @@ load_acl() {
 					nft "add rule $NFTABLE_NAME PSW_MANGLE_V6 meta l4proto tcp ${_ipt_source} tcp dport 53 counter return comment \"$remarks\""
 					nft "add rule $NFTABLE_NAME PSW_DNS meta l4proto udp ${_ipt_source} udp dport 53 counter redirect to :$dns_redirect comment \"$remarks\""
 					nft "add rule $NFTABLE_NAME PSW_DNS meta l4proto tcp ${_ipt_source} tcp dport 53 counter redirect to :$dns_redirect comment \"$remarks\""
-					[ -z "$(get_cache_var "ACL_${sid}_default")" ] && log_i18n 5 "%sNode differs from the global setting. Redirecting DNS to a dedicated server [%s]." "${msg}" "${dns_redirect}"
+					[ -z "$(get_cache_var "ACL_${sid}_default")" ] && log 2 "${msg}$(i18n "DNS will redirected to the dedicated DNS server [%s]." "${dns_redirect}")"
 				fi
 
 				[ -n "$tcp_port" ] || [ -n "$udp_port" ] && {
@@ -569,7 +566,7 @@ load_acl() {
 
 				[ -n "$tcp_port" ] && {
 					if [ -n "${tcp_proxy_mode}" ]; then
-						msg2="$(i18n "%sProxy %s through node [%s]" "${msg}" "TCP" "$node_remark")"
+						msg2="${msg}$(i18n "Use the %s node [%s]" "TCP" "$node_remark")"
 						if [ -n "${is_tproxy}" ]; then
 							msg2="${msg2}(TPROXY:${tcp_port})"
 							nft_chain="PSW_MANGLE"
@@ -622,7 +619,7 @@ load_acl() {
 					else
 						msg2="$(i18n "%sBypass the proxy for %s" "${msg}" "TCP")"
 					fi
-					log 5 "${msg2}"
+					log 2 "${msg2}"
 				}
 
 				nft "add rule $NFTABLE_NAME $nft_prerouting_chain ip protocol tcp ${_ipt_source} counter return comment \"$remarks\""
@@ -630,7 +627,7 @@ load_acl() {
 
 				[ -n "$udp_port" ] && {
 					if [ -n "${udp_proxy_mode}" ]; then
-						msg2="$(i18n "%sProxy %s through node [%s]" "${msg}" "UDP" "$node_remark")"
+						msg2="${msg}$(i18n "Use the %s node [%s]" "UDP" "$node_remark")"
 						msg2="${msg2}(TPROXY:${udp_port})"
 
 						[ "${use_fakedns}" = "1" ] && nft "add rule $NFTABLE_NAME PSW_MANGLE ip protocol udp ${_ipt_source} ip daddr $FAKE_IP counter jump PSW_RULE comment \"$remarks\""
@@ -653,7 +650,7 @@ load_acl() {
 					else
 						msg2="$(i18n "%sBypass the proxy for %s" "${msg}" "UDP")"
 					fi
-					log 5 "${msg2}"
+					log 2 "${msg2}"
 				}
 				nft "add rule $NFTABLE_NAME PSW_MANGLE ip protocol udp ${_ipt_source} counter return comment \"$remarks\""
 				[ "$_ipv4" != "1" ] && nft "add rule $NFTABLE_NAME PSW_MANGLE_V6 meta l4proto udp ${_ipt_source} counter return comment \"$remarks\"" 2>/dev/null
@@ -670,10 +667,10 @@ load_acl() {
 			nft "add rule $NFTABLE_NAME $nft_prerouting_chain ip protocol tcp $(factor $TCP_NO_REDIR_PORTS "tcp dport") counter return comment \"默认\""
 			nft "add rule $NFTABLE_NAME PSW_MANGLE_V6 meta l4proto tcp $(factor $TCP_NO_REDIR_PORTS "tcp dport") counter return comment \"默认\""
 			if ! has_1_65535 "$TCP_NO_REDIR_PORTS"; then
-				log_i18n 5 "%sBypass the proxy for %s ports [%s]" "${msg}" "TCP" "${TCP_NO_REDIR_PORTS}"
+				log 2 "${msg}$(i18n "not proxy %s port [%s]" "TCP" "${TCP_NO_REDIR_PORTS}")"
 			else
 				unset TCP_PROXY_MODE
-				log_i18n 5 "%sBypass the proxy for all %s ports" "${msg}" "TCP"
+				log 2 "${msg}$(i18n "not proxy all %s" "TCP")"
 			fi
 		}
 
@@ -681,10 +678,10 @@ load_acl() {
 			nft "add rule $NFTABLE_NAME PSW_MANGLE ip protocol udp $(factor $UDP_NO_REDIR_PORTS "udp dport") counter return comment \"默认\""
 			nft "add rule $NFTABLE_NAME PSW_MANGLE_V6 meta l4proto udp $(factor $UDP_NO_REDIR_PORTS "udp dport") counter return comment \"默认\""
 			if ! has_1_65535 "$UDP_NO_REDIR_PORTS"; then
-				log_i18n 5 "%sBypass the proxy for %s ports [%s]" "${msg}" "UDP" "${UDP_NO_REDIR_PORTS}"
+				log 2 "${msg}$(i18n "not proxy %s port [%s]" "UDP" "${UDP_NO_REDIR_PORTS}")"
 			else
 				unset UDP_PROXY_MODE
-				log_i18n 5 "%sBypass the proxy for all %s ports" "${msg}" "UDP"
+				log 2 "${msg}$(i18n "not proxy all %s" "UDP")"
 			fi
 		}
 
@@ -704,7 +701,7 @@ load_acl() {
 			nft "add rule $NFTABLE_NAME PSW_DNS meta l4proto udp udp dport 53 counter redirect to :${DNS_REDIRECT} comment \"默认\""
 			nft "add rule $NFTABLE_NAME PSW_DNS meta l4proto tcp tcp dport 53 counter redirect to :${DNS_REDIRECT} comment \"默认\""
 			[ "$DNS_REDIRECT" = "53" ] || {
-				log_i18n 5 "%sRedirect DNS to a dedicated server [%s]" "${msg}" "${DNS_REDIRECT}"
+				log 2 "${msg}$(i18n "DNS will redirected to the dedicated DNS server [%s]." "${DNS_REDIRECT}")"
 			}
 		fi
 
@@ -760,9 +757,9 @@ load_acl() {
 		if [ -n "${TCP_PROXY_MODE}" ]; then
 			[ -n "$NODE" ] && {
 				if [ "$(config_get_type $NODE)" = "socks" ]; then
-					msg2="$(i18n "%sProxy TCP through node [Socks configuration (port %s)]" "${msg}" "$(config_n_get $NODE port)")"
+					msg2="${msg}$(i18n "Use the %s node [%s]" "TCP" "$(i18n "Socks configuration (port %s)" "$(config_n_get $NODE port)")")"
 				else
-					msg2="$(i18n "%sProxy %s through node [%s]" "${msg}" "TCP" "$(config_n_get $NODE remarks)")"
+					msg2="${msg}$(i18n "Use the %s node [%s]" "TCP" "$(config_n_get $NODE remarks)")"
 				fi
 				if [ -n "${is_tproxy}" ]; then
 					msg2="${msg2}(TPROXY:${REDIR_PORT})"
@@ -816,7 +813,7 @@ load_acl() {
 					nft "add rule $NFTABLE_NAME PSW_MANGLE_V6 meta l4proto tcp counter return comment \"默认\""
 				}
 
-				log 5 "${msg2}"
+				log 2 "${msg2}"
 			}
 		fi
 
@@ -824,9 +821,9 @@ load_acl() {
 		if [ -n "${UDP_PROXY_MODE}" ]; then
 			[ -n "$NODE" ] && {
 				if [ "$(config_get_type $NODE)" = "socks" ]; then
-					msg2="$(i18n "%sProxy UDP through node [Socks configuration (port %s)] (TPROXY:%s)" "${msg}" "$(config_n_get $NODE port)" "${REDIR_PORT}")"
+					msg2="${msg}$(i18n "Use the %s node [%s]" "UDP" "$(i18n "Socks configuration (port %s)" "$(config_n_get $NODE port)")")(TPROXY:${REDIR_PORT})"
 				else
-					msg2="$(i18n "%sProxy UDP through node [%s] (TPROXY:%s)" "${msg}" "$(config_n_get $NODE remarks)" "${REDIR_PORT}")"
+					msg2="${msg}$(i18n "Use the %s node [%s]" "UDP" "$(config_n_get $NODE remarks)")(TPROXY:${REDIR_PORT})"
 				fi
 
 				[ "${USE_FAKEDNS}" = "1" ] && nft "add rule $NFTABLE_NAME PSW_MANGLE ip protocol udp ip daddr $FAKE_IP counter jump PSW_RULE comment \"默认\""
@@ -849,7 +846,7 @@ load_acl() {
 					nft "add rule $NFTABLE_NAME PSW_MANGLE_V6 meta l4proto udp counter return comment \"默认\""
 				}
 
-				log 5 "${msg2}"
+				log 2 "${msg2}"
 			}
 		fi
 	}
@@ -860,7 +857,7 @@ filter_haproxy() {
 	for item in $(uci show $CONFIG | grep ".lbss=" | cut -d "'" -f 2); do
 		get_host_ip "ipv4" "$(echo $item | awk -F ":" '{print $1}')" 1
 	done | grep -Ev "$EXCLUDE_VPSIP" | insert_nftset $NFTSET_VPS
-	log_i18n 2 "[%s] Added load balancing node IPs to %s [%s] for direct connections." "$?" "nftset" "$NFTSET_VPS"
+	log_i18n 1 "Add node to the load balancer is directly connected to %s[%s]." "nftset" "$NFTSET_VPS"
 }
 
 filter_vps_addr() {
@@ -878,12 +875,12 @@ filter_vpsip() {
 	local ipv4_addrs=$(echo "$vps_addrs" | grep -Eo "$IPv4_REGEX")
 	[ -n "$ipv4_addrs" ] && {
 		echo "$ipv4_addrs" | insert_nftset $NFTSET_VPS
-		log_i18n 2 "[%s] Added all %s node addresses to %s [%s] for direct connections." "$?" "IPv4" "nftset" "$NFTSET_VPS"
+		log_i18n 1 "Add all %s nodes to %s[%s] direct connection complete." "IPv4" "nftset" "$NFTSET_VPS"
 	}
 	local ipv6_addrs=$(echo "$vps_addrs" | grep -Eo "$IPv6_REGEX")
 	[ -n "$ipv6_addrs" ] && {
 		echo "$ipv6_addrs" | insert_nftset $NFTSET_VPS6
-		log_i18n 2 "[%s] Added all %s node addresses to %s [%s] for direct connections." "$?" "IPv6" "nftset" "$NFTSET_VPS6"
+		log_i18n 1 "Add all %s nodes to %s[%s] direct connection complete." "IPv6" "nftset" "$NFTSET_VPS6"
 	}
 }
 
@@ -1029,7 +1026,7 @@ add_firewall_rule() {
 	if [ "$BYPASS_NODE" = "0" ]; then
 		local NFTSET_VPS=psw_isp_dns NFTSET_VPS6=psw_isp_dns6
 	fi
-	log_i18n 0 "Loading %s firewall rules..." "nftables"
+	log_i18n 0 "Starting to load %s firewall rules..." "nftables"
 	gen_nft_tables
 	add_script_mwan3
 	mwan3_start
@@ -1180,7 +1177,7 @@ add_firewall_rule() {
 		#echolog "处理 ISP DNS 例外..."
 		echo "$ISP_DNS" | insert_nftset $NFTSET_VPS
 		for ispip in $ISP_DNS; do
-			log_i18n 2 "[%s] Added ISP %s DNS to %s [%s]: %s" "$?" "IPv4" "nftset" "$NFTSET_VPS" "${ispip}"
+			log_i18n 1 "Add ISP %s DNS to the whitelist: %s" "IPv4" "${ispip}"
 		done
 	}
 
@@ -1188,7 +1185,7 @@ add_firewall_rule() {
 		#echolog "处理 ISP IPv6 DNS 例外..."
 		echo "$ISP_DNS6" | insert_nftset $NFTSET_VPS6
 		for ispip6 in $ISP_DNS6; do
-			log_i18n 2 "[%s] Added ISP %s DNS to %s [%s]: %s" "$?" "IPv6" "nftset" "$NFTSET_VPS6" "${ispip6}"
+			log_i18n 1 "Add ISP %s DNS to the whitelist: %s" "IPv6" "${ispip6}"
 		done
 	}
 
@@ -1330,11 +1327,11 @@ add_firewall_rule() {
 				nft "add rule $NFTABLE_NAME PSW_OUTPUT_MANGLE ip protocol udp ip daddr ${dns_address} $(factor ${dns_port:-53} "udp dport") counter return"
 				nft "add rule $NFTABLE_NAME PSW_OUTPUT_MANGLE ip protocol tcp ip daddr ${dns_address} $(factor ${dns_port:-53} "tcp dport") counter return"
 				[ -z "${is_tproxy}" ] && nft "add rule $NFTABLE_NAME PSW_OUTPUT_NAT ip protocol tcp ip daddr ${dns_address} $(factor ${dns_port:-53} "tcp dport") counter return"
-				log_i18n 2 "[%s] Added direct DNS to %s: %s:%s" "$?" "nftables" "${dns_address}" "${dns_port:-53}"
+				log_i18n 1 "Add direct DNS to %s: %s" "nftables" "${dns_address}:${dns_port:-53}"
 			else
 				nft "add rule $NFTABLE_NAME PSW_OUTPUT_MANGLE_V6 meta l4proto udp ip6 daddr ${dns_address} $(factor ${dns_port:-53} "udp dport") counter return"
 				nft "add rule $NFTABLE_NAME PSW_OUTPUT_MANGLE_V6 meta l4proto tcp ip6 daddr ${dns_address} $(factor ${dns_port:-53} "tcp dport") counter return"
-				log_i18n 2 "[%s] Added direct DNS to %s: [%s]:%s" "$?" "nftables" "${dns_address}" "${dns_port:-53}"
+				log_i18n 1 "Add direct DNS to %s: %s" "nftables" "[${dns_address}]:${dns_port:-53}"
 			fi
 		done
 	}
@@ -1351,16 +1348,16 @@ add_firewall_rule() {
 	}
 
 	[ "$ENABLED_DEFAULT_ACL" = 1 ] && {
-		msg="$(i18n "[Router],") "
+		msg="$(i18n "[Local],")"
 
 		[ "$TCP_NO_REDIR_PORTS" != "disable" ] && {
 			nft "add rule $NFTABLE_NAME $nft_output_chain ip protocol tcp $(factor $TCP_NO_REDIR_PORTS "tcp dport") counter return"
 			nft "add rule $NFTABLE_NAME PSW_OUTPUT_MANGLE_V6 meta l4proto tcp $(factor $TCP_NO_REDIR_PORTS "tcp dport") counter return"
 			if ! has_1_65535 "$TCP_NO_REDIR_PORTS"; then
-				log_i18n 2 "%sBypass the proxy for %s ports [%s]" "${msg}" "TCP" "${TCP_NO_REDIR_PORTS}"
+				log 2 "${msg}$(i18n "not proxy %s port [%s]" "TCP" "${TCP_NO_REDIR_PORTS}")"
 			else
 				unset LOCALHOST_TCP_PROXY_MODE
-				log_i18n 2 "%sBypass the proxy for all %s ports" "${msg}" "TCP"
+				log 2 "${msg}$(i18n "not proxy all %s" "TCP")"
 			fi
 		}
 
@@ -1368,10 +1365,10 @@ add_firewall_rule() {
 			nft "add rule $NFTABLE_NAME PSW_OUTPUT_MANGLE ip protocol udp $(factor $UDP_NO_REDIR_PORTS "udp dport") counter return"
 			nft "add rule $NFTABLE_NAME PSW_OUTPUT_MANGLE_V6 meta l4proto udp $(factor $UDP_NO_REDIR_PORTS "udp dport") counter return"
 			if ! has_1_65535 "$UDP_NO_REDIR_PORTS"; then
-				log_i18n 2 "%sBypass the proxy for %s ports [%s]" "${msg}" "UDP" "${UDP_NO_REDIR_PORTS}"
+				log 2 "${msg}$(i18n "not proxy %s port [%s]" "UDP" "${UDP_NO_REDIR_PORTS}")"
 			else
 				unset LOCALHOST_UDP_PROXY_MODE
-				log_i18n 2 "%sBypass the proxy for all %s ports" "${msg}" "UDP"
+				log 2 "${msg}$(i18n "not proxy all %s" "UDP")"
 			fi
 		}
 
@@ -1577,7 +1574,7 @@ add_firewall_rule() {
 	nft "insert rule $NFTABLE_NAME mangle_output meta skgid $DIRECT_GID counter return comment \"PSW_DIRECT\""
 	nft "insert rule $NFTABLE_NAME nat_output meta skgid $DIRECT_GID counter return comment \"PSW_DIRECT\""
 
-	log_i18n 0 "Firewall rules loaded."
+	log_i18n 0 "%s firewall rules load complete!" "nftables"
 }
 
 delete_nftables_batch() {
@@ -1657,7 +1654,7 @@ del_firewall_rule() {
 
 	del_script_mwan3
 
-	[ "$status" = "0" ] && log_i18n 0 "Removed %s rules." "nftables"
+	[ "$status" = "0" ] && log_i18n 0 "Delete %s rules is complete." "nftables"
 	return "$status"
 }
 
@@ -1702,7 +1699,7 @@ stop() {
 		flush_sets=1
 	fi
 	if del_firewall_rule "$flush_sets" && [ "$flush_sets" = "1" ]; then
-		log_i18n 0 "Cleared %s." "NFTSet"
+		log_i18n 0 "Clear %s." "NFTSet"
 		uci -q delete ${CONFIG}.@global[0].flush_set
 		uci -q commit ${CONFIG}
 		rm -rf $TMP_PATH2/singbox*
